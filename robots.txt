@@ -1,0 +1,24 @@
+# The Legacy Run Club Valencia · https://www.thelegacyrunclub.es/
+# Web pública: buscadores y asistentes de IA pueden rastrearla.
+
+User-agent: *
+Allow: /
+
+# Buscadores y asistentes de IA (permitidos de forma explícita)
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: DuckDuckBot
+Allow: /
+
+Sitemap: https://www.thelegacyrunclub.es/sitemap.xml
