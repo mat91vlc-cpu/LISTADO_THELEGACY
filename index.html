@@ -3823,6 +3823,20 @@ html.lrc-motion .lrc-reveal[data-lrc-delay="3"] { transition-delay:.24s; }
 }
 </style>
 
+
+<style id="legacy-mobile-animation-reliability">
+/* Reliable, lightweight mobile reveals (including iOS Safari). */
+.lrc-mobile-reveal { opacity:1; transform:none; }
+@media (max-width:760px) and (prefers-reduced-motion:no-preference) {
+  .lrc-mobile-reveal { opacity:0; transform:translate3d(0,20px,0); transition:opacity .62s cubic-bezier(.22,1,.36,1), transform .62s cubic-bezier(.22,1,.36,1); will-change:opacity,transform; }
+  .lrc-mobile-reveal.lrc-mobile-in { opacity:1; transform:translate3d(0,0,0); }
+  .lrc-mobile-reveal:nth-child(3n).lrc-mobile-in { transition-delay:70ms; }
+}
+@media (max-width:760px) and (prefers-reduced-motion:reduce) {
+  .lrc-mobile-reveal { opacity:1!important; transform:none!important; transition:none!important; }
+}
+</style>
+
 </head>
 <body>
 
@@ -6642,46 +6656,50 @@ html.lrc-motion .lrc-reveal[data-lrc-delay="3"] { transition-delay:.24s; }
 <script id="legacy-mobile-motion-upgrade">
 (function(){
   'use strict';
-  var root=document.documentElement, reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(reduce) return;
-  var body=document.body;
+  var root=document.documentElement, body=document.body;
+  var reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var mobile=window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+
+  /* Scroll progress + visual 42.2 km indicator. */
   var track=document.createElement('div'); track.id='lrc-scroll-track'; track.setAttribute('aria-hidden','true');
   var bar=document.createElement('span'); bar.id='lrc-scroll-progress'; track.appendChild(bar);
   var hud=document.createElement('div'); hud.id='lrc-km-hud'; hud.setAttribute('aria-hidden','true');
   hud.innerHTML='<span id="lrc-km-value">0.0</span><span id="lrc-km-unit">KM<br>OF 42.2</span><span id="lrc-km-track"><i id="lrc-km-fill"></i></span>';
   body.appendChild(track); body.appendChild(hud);
   var kmValue=hud.querySelector('#lrc-km-value'), kmFill=hud.querySelector('#lrc-km-fill');
-  var raf=0, last=0;
+  var raf=0;
   function update(){
     raf=0;
-    var doc=root, max=Math.max(1,doc.scrollHeight-window.innerHeight), y=window.pageYOffset||doc.scrollTop||0;
-    var p=Math.max(0,Math.min(1,y/max));
-    bar.style.width=(p*100).toFixed(2)+'%';
-    kmValue.textContent=(p*42.2).toFixed(1);
-    kmFill.style.width=(p*100).toFixed(1)+'%';
-    if(y>140) hud.classList.add('is-visible'); else hud.classList.remove('is-visible');
-    last=p;
+    var max=Math.max(1,root.scrollHeight-window.innerHeight), y=window.pageYOffset||root.scrollTop||0;
+    var progress=Math.max(0,Math.min(1,y/max));
+    bar.style.width=(progress*100).toFixed(2)+'%';
+    kmValue.textContent=(progress*42.2).toFixed(1);
+    kmFill.style.width=(progress*100).toFixed(1)+'%';
+    hud.classList.toggle('is-visible',y>100);
   }
-  function schedule(){ if(!raf) raf=requestAnimationFrame(update); }
+  function schedule(){if(!raf)raf=requestAnimationFrame(update);}
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule,{passive:true});
   window.addEventListener('pageshow',schedule);
   update();
-  /* Scroll reveals are attached only to visual blocks; interactive content is never hidden. */
-  var selectors=['#portada .p-sec','#portada .legacy-photo','#portada .legacy-hub-heading','#portada .p-info-grid > *','.list-hero','.race-card','.promo-card','.strava-member-card'];
-  var candidates=[];
-  selectors.forEach(function(sel){ try { candidates=candidates.concat(Array.prototype.slice.call(document.querySelectorAll(sel))); } catch(e){} });
-  candidates=candidates.filter(function(el,i,arr){return arr.indexOf(el)===i && !el.classList.contains('lrc-reveal');});
+
+  /* Mobile-first reveal: independent from the desktop observer and safe on iOS/Android. */
+  if(!mobile) return;
+  var selectors='#portada .p-sec, #portada .legacy-photo, #portada .legacy-hub-heading, #portada .p-info-grid > *, .list-hero, .race-card, .promo-card, .strava-member-card';
+  var items=Array.prototype.slice.call(document.querySelectorAll(selectors));
+  if(reduce){ items.forEach(function(el){el.classList.add('lrc-mobile-in');}); return; }
+  items.forEach(function(el){el.classList.add('lrc-mobile-reveal');});
+  function show(el){el.classList.add('lrc-mobile-in'); if(observer) observer.unobserve(el);}
+  var observer=null;
   if('IntersectionObserver' in window){
-    root.classList.add('lrc-motion');
-    var io=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add('lrc-in');io.unobserve(entry.target);}});},{threshold:.08,rootMargin:'0px 0px -36px 0px'});
-    candidates.forEach(function(el,i){el.classList.add('lrc-reveal'); if(i%4) el.setAttribute('data-lrc-delay',String(Math.min(3,i%4))); io.observe(el);});
-    /* Race cards and promo cards may be rendered after initial page load. */
-    if('MutationObserver' in window){
-      var mo=new MutationObserver(function(records){records.forEach(function(rec){Array.prototype.forEach.call(rec.addedNodes,function(node){if(!node||node.nodeType!==1)return; var found=[]; if(node.matches&&node.matches(selectors.join(','))) found.push(node); if(node.querySelectorAll) found=found.concat(Array.prototype.slice.call(node.querySelectorAll(selectors.join(',')))); found.forEach(function(el){if(el.classList.contains('lrc-reveal'))return;el.classList.add('lrc-reveal');io.observe(el);});});});});
-      mo.observe(body,{childList:true,subtree:true});
-    }
+    observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting)show(entry.target);});},{threshold:0,rootMargin:'140px 0px 140px 0px'});
+    items.forEach(function(el){observer.observe(el);});
+  } else {
+    items.forEach(show);
   }
+  /* Never leave content hidden if a mobile browser suspends IntersectionObserver. */
+  var safety=window.setTimeout(function(){items.forEach(function(el){if(!el.classList.contains('lrc-mobile-in'))show(el);});},2200);
+  window.addEventListener('pagehide',function(){window.clearTimeout(safety);},{once:true});
 })();
 </script>
 
