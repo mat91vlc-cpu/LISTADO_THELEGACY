@@ -1,0 +1,5 @@
+The Legacy Run Club · versión móvil mejorada
+
+Abre index.html en un navegador o sube el contenido de esta carpeta a tu hosting sustituyendo la versión anterior después de guardar una copia de seguridad. Mantén juntos index.html, las imágenes y legacy-cover.mp4.
+
+Se conserva la web original y se añaden ajustes visuales responsive, microinteracciones, revelados suaves y un indicador visual de scroll de 0 a 42,2 km (no es GPS ni mide distancia real).
